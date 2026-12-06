@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { D365Store } from './d365Store.js';
@@ -99,14 +100,20 @@ app.post('/api/reset', (_req, res) => {
   res.json({ ok: true, state });
 });
 
-if (process.env.NODE_ENV === 'production') {
-  const distPath = path.resolve(__dirname, '../dist');
+const distPath = path.resolve(__dirname, '../dist');
+const distIndexPath = path.join(distPath, 'index.html');
+
+if (process.env.NODE_ENV === 'production' || fs.existsSync(distIndexPath)) {
   app.use(express.static(distPath));
-  app.get('*', (_req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) {
+      next();
+      return;
+    }
+    res.sendFile(distIndexPath);
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`VaniSync server running on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`VaniSync server running on http://0.0.0.0:${PORT}`);
 });
